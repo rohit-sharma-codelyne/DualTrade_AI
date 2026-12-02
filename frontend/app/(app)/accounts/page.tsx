@@ -24,6 +24,7 @@ type WorkerSetup = {
   health_url: string;
   note: string;
   workers_on_app_host?: boolean;
+  worker_public_host?: string | null;
 };
 
 function CopyBox({ label, value }: { label: string; value: string }) {
@@ -120,7 +121,11 @@ function AccountForm({ onDone }: { onDone: (created?: any) => void }) {
         <p className="font-medium text-ink">Login details, then one command</p>
         <p className="mt-1">Display name, login, password, broker, and the exact server name. After save, copy the PowerShell command, run it on the PC where that MT5 terminal is open, then click Connect in the list.</p>
         {remote && (
-          <p className="mt-2 text-warn">This app is on a remote server. 127.0.0.1 is the server, not your computer. Other people can test buy/sell with “Create 2 simulated demo accounts”. A real MT5 terminal only works if you change Worker URL to an address this server can open.</p>
+          <p className="mt-2 text-warn">
+            This app runs on a Linux server. MT5 workers run on a separate Windows machine (
+            {setup?.worker_public_host || (setup?.worker_url ? new URL(setup.worker_url).host : "set WORKER_PUBLIC_HOST on the server")}).
+            Testers use Demo Account A/B in the browser—no PowerShell. Live MT5: an admin installs workers on the Windows host once; users only add login credentials and the Worker URL shown above.
+          </p>
         )}
       </div>
 

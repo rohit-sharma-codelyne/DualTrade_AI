@@ -30,6 +30,22 @@ router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 _PORT_RE = re.compile(r":(\d+)(?:/|$)")
 
 
+def _worker_base_host() -> str:
+    s = get_settings()
+    if s.workers_on_app_host:
+        return "127.0.0.1"
+    raw = (s.worker_public_host or "").strip()
+    if not raw:
+        return "127.0.0.1"
+    if raw.startswith("http://") or raw.startswith("https://"):
+        return urlparse(raw).hostname or "127.0.0.1"
+    return raw.split("/")[0]
+
+
+def _default_worker_url(port: int) -> str:
+    return f"http://{_worker_base_host()}:{port}"
+
+
 def _suggest_worker_port(urls: list[str | None]) -> int:
     used = set()
     for u in urls:
@@ -60,11 +76,20 @@ def _worker_setup_payload(worker_url: str, worker_secret: str, generated: bool) 
         f'python -m dualtrade_worker.server --host {bind} --port {port}'
     )
     if remote:
-        note = (
-            f"This server cannot open 127.0.0.1 on your PC. Run the command on the Windows PC that has MT5 "
-            f"(it listens on 0.0.0.0). Then set Worker URL to http://THAT_PC_IP:{port} and click Connect. "
-            f"To let other people try buy/sell without MT5, use Create 2 simulated demo accounts instead."
-        )
+        wh = _worker_base_host()
+        if wh != "127.0.0.1":
+            note = (
+                f"Workers run on the Windows MT5 server ({wh}), not on this web server. "
+                f"On that Windows machine: install MT5, run the PowerShell command below (one worker per account/port). "
+                f"Worker URL for this account: {_default_worker_url(port)}. "
+                f"For shared demo without MT5, use Demo Account A/B (simulator) and click Connect."
+            )
+        else:
+            note = (
+                f"Set DT_WORKER_PUBLIC_HOST to your Windows MT5 server IP on this deployment. "
+                f"Until then, do not use 127.0.0.1 — it points at this Linux server, not MT5. "
+                f"Use Demo Account A/B for buy/sell tests, or add live accounts after the Windows host is configured."
+            )
     else:
         note = "Run this command on this PC, wait until it says the worker is listening, then click Connect."
     return {
@@ -74,9 +99,10 @@ def _worker_setup_payload(worker_url: str, worker_secret: str, generated: bool) 
         "host": host,
         "port": port,
         "workers_on_app_host": not remote,
+        "worker_public_host": (get_settings().worker_public_host or None),
         "start_command_powershell": ps,
         "start_command_bash": bash,
-        "health_url": f"http://127.0.0.1:{port}/healthz",
+        "health_url": f"{worker_url.rstrip('/')}/healthz",
         "note": note,
     }
 
@@ -112,8 +138,7 @@ async def worker_bootstrap(u: CurrentUser = Depends(require(Perm.ACCOUNTS_MANAGE
     urls = (await db.execute(select(MT5Account.worker_url).where(MT5Account.removed_at.is_(None)))).scalars().all()
     port = _suggest_worker_port(list(urls))
     secret = secrets.token_urlsafe(32)
-    url = f"http://127.0.0.1:{port}"
-    return _worker_setup_payload(url, secret, generated=True)
+    return _worker_setup_payload(_default_worker_url(port), secret, generated=True)
 
 
 @router.post("/check-worker")
@@ -123,8 +148,11 @@ async def check_worker(body: CheckWorkerIn, u: CurrentUser = Depends(require(Per
     out: dict = {"worker_url": base, "reachable": False, "healthz": None, "rpc_ok": None, "error": None}
     host = (urlparse(base).hostname or "").lower()
     if not get_settings().workers_on_app_host and host in {"127.0.0.1", "localhost", "::1"}:
-        out["error"] = ("127.0.0.1 is this server, not the PC running MT5. "
-                        "Use simulated demo accounts to test, or enter the worker PC's reachable address.")
+        wh = _worker_base_host()
+        hint = f" Set WORKER_PUBLIC_HOST / use http://{wh}:PORT" if wh != "127.0.0.1" else (
+            " Configure DT_WORKER_PUBLIC_HOST on the server to your Windows MT5 host IP.")
+        out["error"] = ("127.0.0.1 is the Linux app server, not the Windows MT5 worker." + hint
+                        + " Or use Demo Account A/B (simulator).")
         return out
     try:
         async with httpx.AsyncClient(timeout=3.0) as client:
@@ -160,7 +188,7 @@ async def add_account(body: AccountIn, request: Request, u: CurrentUser = Depend
     if body.connector == "mt5_worker":
         if not worker_url:
             urls = (await db.execute(select(MT5Account.worker_url).where(MT5Account.removed_at.is_(None)))).scalars().all()
-            worker_url = f"http://127.0.0.1:{_suggest_worker_port(list(urls))}"
+            worker_url = _default_worker_url(_suggest_worker_port(list(urls)))
         if not plain_secret:
             plain_secret = secrets.token_urlsafe(32)
             generated_secret = True

@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     # True when MT5 workers run on the same machine as this API (local PC). False on a remote
     # server: 127.0.0.1 is the server itself, not the tester's PC.
     workers_on_app_host: bool = True
+    # When workers run on a separate Windows MT5 host, set this to that machine's IP or hostname
+    # (e.g. 203.0.113.50). The app will suggest http://<host>:9101 for new accounts—not 127.0.0.1.
+    worker_public_host: str = ""
+    auto_connect_simulator: bool = True
     # Create the two simulated demo accounts on startup when the users table is in Demo Mode
     # and those logins are missing. Shared test servers use this so buy/sell works immediately.
     auto_seed_demo: bool = False

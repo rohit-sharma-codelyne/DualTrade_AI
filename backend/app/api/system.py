@@ -133,6 +133,7 @@ async def health(u: CurrentUser = Depends(require(Perm.VIEW)), db: AsyncSession 
     return {
         "server_time_utc": datetime.now(timezone.utc), "environment": get_settings().environment,
         "workers_on_app_host": get_settings().workers_on_app_host,
+        "worker_public_host": get_settings().worker_public_host or None,
         "public_origin": get_settings().public_origin or None,
         "trading_state": engine.state.state.public(), "websocket_clients": hub.subscriber_count,
         "workers": [{**manager.public(rt), "account_name": accts.get(aid)} for aid, rt in manager.runtimes.items()],

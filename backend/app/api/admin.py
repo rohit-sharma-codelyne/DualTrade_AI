@@ -342,6 +342,16 @@ async def ensure_demo_accounts(db: AsyncSession) -> list[MT5Account]:
     return created
 
 
+async def auto_connect_simulator_accounts(db: AsyncSession) -> None:
+    """Connect built-in simulator accounts after startup so testers need not click Connect."""
+    rows = (await db.execute(select(MT5Account).where(
+        MT5Account.removed_at.is_(None), MT5Account.connector == "simulator"))).scalars().all()
+    for a in rows:
+        rt = manager.runtimes.get(a.id)
+        if not rt or rt.status != "connected":
+            await manager.connect(a)
+
+
 @demo.post("/seed")
 async def seed_demo(u: CurrentUser = Depends(require(Perm.ACCOUNTS_MANAGE)), db: AsyncSession = Depends(get_session)):
     _require_demo()

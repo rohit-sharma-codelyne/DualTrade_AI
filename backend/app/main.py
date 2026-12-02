@@ -69,6 +69,10 @@ async def startup(start_background: bool = True) -> None:
         async with session_factory()() as db:
             await ensure_demo_accounts(db)
     await engine.recover()  # reconcile broker positions BEFORE enabling new trades
+    if s.auto_connect_simulator and engine.state.state.mode == "demo":
+        from app.api.admin import auto_connect_simulator_accounts
+        async with session_factory()() as db:
+            await auto_connect_simulator_accounts(db)
     if start_background:
         manager.start()
         monitor.start()
@@ -136,6 +140,7 @@ async def liveness():
     can, reason = engine.state.state.can_open_new_trades()
     return {"ok": True, "recovering": engine.state.state.recovering, "can_trade": can,
             "block_reason": reason, "workers_on_app_host": s.workers_on_app_host,
+            "worker_public_host": s.worker_public_host or None,
             "https": s.https_enabled, "public_origin": s.public_origin or None}
 
 

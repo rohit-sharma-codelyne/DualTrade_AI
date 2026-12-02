@@ -19,7 +19,9 @@ export default function HealthPage() {
       {data && data.workers_on_app_host === false && (
         <p className="rounded-md border border-warn/40 bg-warn/10 px-3 py-2 text-sm text-warn">
           This API is on a remote server. A worker URL of 127.0.0.1 points at the server, not at a tester’s PC.
-          Simulated accounts are the path for shared buy/sell tests. Real MT5 needs a worker address this server can open.
+          Simulated accounts auto-connect for shared buy/sell tests. Real MT5 needs workers on a Windows host
+          {data.worker_public_host ? ` (${data.worker_public_host}:9101+)` : " (set WORKER_PUBLIC_HOST on the server)"}
+          reachable from this API.
           {data.public_origin ? ` Public origin: ${data.public_origin}.` : ""}
         </p>
       )}

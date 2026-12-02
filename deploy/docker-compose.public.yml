@@ -1,4 +1,4 @@
-# Shared test server on a public IP (HTTP, port 80). No domain and no Let's Encrypt.
+# Shared test server on a public IP (HTTP, port 8080 on host). No domain and no Let's Encrypt.
 # MT5 terminals do not run in this stack. Buy/sell for other testers uses the
 # built-in simulator (DT_AUTO_SEED_DEMO). Real MT5 workers must be reachable
 # from this server; 127.0.0.1 is not the tester's PC.
@@ -28,6 +28,8 @@ services:
       DT_BOOTSTRAP_ADMIN_PASSWORD: ${DT_BOOTSTRAP_ADMIN_PASSWORD:?set DT_BOOTSTRAP_ADMIN_PASSWORD}
       DT_HTTPS_ENABLED: "false"
       DT_WORKERS_ON_APP_HOST: "false"
+      DT_WORKER_PUBLIC_HOST: ${WORKER_PUBLIC_HOST:-}
+      DT_AUTO_CONNECT_SIMULATOR: "true"
       DT_AUTO_SEED_DEMO: "true"
       DT_PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
       DT_CORS_ORIGINS: '["${PUBLIC_ORIGIN}","http://localhost:3000"]'
@@ -52,7 +54,7 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
-    ports: ["80:80"]
+    ports: ["8080:80"]
     volumes:
       - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
