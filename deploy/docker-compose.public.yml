@@ -1,0 +1,63 @@
+# Shared test server on a public IP (HTTP, port 80). No domain and no Let's Encrypt.
+# MT5 terminals do not run in this stack. Buy/sell for other testers uses the
+# built-in simulator (DT_AUTO_SEED_DEMO). Real MT5 workers must be reachable
+# from this server; 127.0.0.1 is not the tester's PC.
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: dualtrade
+      POSTGRES_USER: dualtrade
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dualtrade"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      DT_ENVIRONMENT: production
+      DT_DATABASE_URL: postgresql+asyncpg://dualtrade:${POSTGRES_PASSWORD}@postgres:5432/dualtrade
+      DT_JWT_SECRET: ${DT_JWT_SECRET:?set DT_JWT_SECRET}
+      DT_CREDENTIAL_ENCRYPTION_KEY: ${DT_CREDENTIAL_ENCRYPTION_KEY:?set DT_CREDENTIAL_ENCRYPTION_KEY}
+      DT_BOOTSTRAP_ADMIN_EMAIL: ${DT_BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      DT_BOOTSTRAP_ADMIN_PASSWORD: ${DT_BOOTSTRAP_ADMIN_PASSWORD:?set DT_BOOTSTRAP_ADMIN_PASSWORD}
+      DT_HTTPS_ENABLED: "false"
+      DT_WORKERS_ON_APP_HOST: "false"
+      DT_AUTO_SEED_DEMO: "true"
+      DT_PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?set PUBLIC_ORIGIN}
+      DT_CORS_ORIGINS: '["${PUBLIC_ORIGIN}","http://localhost:3000"]'
+      DT_DISPLAY_TIMEZONE: Asia/Kolkata
+    depends_on:
+      postgres: { condition: service_healthy }
+    deploy: { replicas: 1 }
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        NEXT_PUBLIC_API_URL: same
+        NEXT_PUBLIC_WS_URL: ""
+    environment:
+      HOSTNAME: 0.0.0.0
+      PORT: "3000"
+      DT_BACKEND_PROXY_URL: http://backend:8000
+    restart: unless-stopped
+    depends_on: [backend]
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80"]
+    volumes:
+      - ./Caddyfile.ip:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [frontend, backend]
+
+volumes:
+  pgdata:
+  caddy_data:

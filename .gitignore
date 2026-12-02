@@ -1,0 +1,28 @@
+# dependencies & build output (main cause of 10k+ files in Source Control)
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+
+# Python
+**/__pycache__/
+**/*.py[cod]
+**/.pytest_cache/
+**/.venv/
+**/.mypy_cache/
+*.egg-info/
+
+# local DB / secrets (never commit)
+**/.env
+!**/.env.example
+**/demo.db
+**/demo.db-journal
+**/test.db
+**/dev_encryption_key.txt
+deploy/public.env
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/

@@ -1,0 +1,7 @@
+demo.db
+demo.db-journal
+dev_encryption_key.txt
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/

@@ -1,0 +1,18 @@
+# Automatic HTTPS (Let's Encrypt) for the web app. API, WebSocket and frontend on one origin.
+{$DOMAIN} {
+	encode gzip
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+	@api path /api/* /ws /docs /openapi.json
+	handle @api {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}

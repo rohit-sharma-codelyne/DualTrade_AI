@@ -1,0 +1,8 @@
+version: "3"
+tunnels:
+  dualtrade-api:
+    proto: http
+    addr: 8000
+  dualtrade-web:
+    proto: http
+    addr: 3000

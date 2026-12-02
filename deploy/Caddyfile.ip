@@ -1,0 +1,18 @@
+# HTTP on a raw IP. Let's Encrypt will not issue a certificate for an IP address.
+# Testers open http://SERVER_IP . Do not put real broker passwords on this origin.
+:80 {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		-Server
+	}
+	@api path /api/* /ws /docs /openapi.json /redoc
+	handle @api {
+		reverse_proxy backend:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
