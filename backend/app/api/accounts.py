@@ -28,18 +28,37 @@ from app.services.notify import audit
 router = APIRouter(prefix="/api/accounts", tags=["accounts"])
 
 _PORT_RE = re.compile(r":(\d+)(?:/|$)")
+_SCHEME_RE = re.compile(r"^[a-zA-Z][\w+.-]*://")
+
+
+def _parse_worker_public_host(raw: str) -> str:
+    """Hostname only from DT_WORKER_PUBLIC_HOST (IP/hostname, host:port, or URL)."""
+    stripped = (raw or "").strip()
+    if not stripped:
+        return "127.0.0.1"
+    if _SCHEME_RE.match(stripped):
+        parsed = urlparse(stripped)
+        if parsed.hostname:
+            return parsed.hostname
+        return "127.0.0.1"
+    # Without a scheme, urlparse treats "host:port" as a path, not netloc.
+    token = stripped.split("/")[0].split("?")[0]
+    parsed = urlparse(f"http://{token}")
+    if parsed.hostname:
+        return parsed.hostname
+    # Unusual bare values (no scheme and no parseable netloc)
+    if ":" in token and not token.startswith("["):
+        host, _, port = token.rpartition(":")
+        if port.isdigit():
+            return host or "127.0.0.1"
+    return token or "127.0.0.1"
 
 
 def _worker_base_host() -> str:
     s = get_settings()
     if s.workers_on_app_host:
         return "127.0.0.1"
-    raw = (s.worker_public_host or "").strip()
-    if not raw:
-        return "127.0.0.1"
-    if raw.startswith("http://") or raw.startswith("https://"):
-        return urlparse(raw).hostname or "127.0.0.1"
-    return raw.split("/")[0]
+    return _parse_worker_public_host(s.worker_public_host)
 
 
 def _default_worker_url(port: int) -> str:
